@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Mic, MicOff, Terminal, Radio, RotateCcw } from 'lucide-react';
 import { GlowCard } from './ui/GlowCard';
 import { AnimatedButton } from './ui/AnimatedButton';
@@ -96,34 +97,73 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
         {/* Header */}
         <div className="flex justify-between items-start mb-4 sm:mb-6 border-b border-border pb-3 sm:pb-4">
             <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-md border transition-colors ${
-                    isLive 
-                        ? 'bg-green-500/10 border-green-500/20 text-green-500' 
-                        : 'bg-zinc-100 dark:bg-white/5 border-zinc-200 dark:border-white/10 text-zinc-400 dark:text-white/50'
-                }`}>
+                <motion.div 
+                    className={`p-2 rounded-md border transition-colors ${
+                        isLive 
+                            ? 'bg-green-500/10 border-green-500/20 text-green-500' 
+                            : 'bg-zinc-100 dark:bg-white/5 border-zinc-200 dark:border-white/10 text-zinc-400 dark:text-white/50'
+                    }`}
+                    animate={{ 
+                        scale: isLive ? [1, 1.05, 1] : 1,
+                    }}
+                    transition={{ 
+                        duration: 2, 
+                        repeat: isLive ? Infinity : 0,
+                        ease: "easeInOut"
+                    }}
+                >
                     <Terminal size={20} />
-                </div>
+                </motion.div>
                 <div>
                     <h3 className="text-lg font-bold text-primary leading-tight font-mono">KERNEL_TRANSCRIPT</h3>
                     <p className="text-xs text-muted font-mono">v2.5.1 // LIVE_INPUT_STREAM</p>
                 </div>
             </div>
-            <div className="flex items-center gap-2">
+            <AnimatePresence>
                 {isLive && (
-                     <div className="flex items-center gap-2 px-2 py-1 bg-red-500/10 border border-red-500/20 rounded text-[10px] font-mono text-red-500 uppercase tracking-wider">
-                        <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></div>
+                    <motion.div 
+                        className="flex items-center gap-2 px-2 py-1 bg-red-500/10 border border-red-500/20 rounded text-[10px] font-mono text-red-500 uppercase tracking-wider"
+                        initial={{ opacity: 0, scale: 0.8, x: 20 }}
+                        animate={{ opacity: 1, scale: 1, x: 0 }}
+                        exit={{ opacity: 0, scale: 0.8, x: 20 }}
+                        transition={{ duration: 0.3 }}
+                    >
+                        <motion.div 
+                            className="w-1.5 h-1.5 rounded-full bg-red-500"
+                            animate={{ opacity: [1, 0.4, 1] }}
+                            transition={{ duration: 1, repeat: Infinity }}
+                        />
                         REC
-                    </div>
+                    </motion.div>
                 )}
-            </div>
+            </AnimatePresence>
         </div>
 
         {/* Main Display Area */}
         <div className="flex-1 flex flex-col relative overflow-hidden min-h-[120px] sm:min-h-[140px]">
              
-             {!isLive && transcription.length === 0 && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center z-10">
-                    <Radio size={48} className="mx-auto mb-6 text-zinc-300 dark:text-white/20 transition-colors" />
+             <AnimatePresence>
+               {!isLive && transcription.length === 0 && (
+                <motion.div 
+                    className="absolute inset-0 flex flex-col items-center justify-center text-center z-10"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -20 }}
+                    transition={{ duration: 0.4 }}
+                >
+                    <motion.div
+                        animate={{ 
+                            scale: [1, 1.1, 1],
+                            opacity: [0.2, 0.3, 0.2]
+                        }}
+                        transition={{ 
+                            duration: 3, 
+                            repeat: Infinity,
+                            ease: "easeInOut"
+                        }}
+                    >
+                        <Radio size={48} className="mx-auto mb-6 text-zinc-300 dark:text-white/20 transition-colors" />
+                    </motion.div>
                     <AnimatedButton 
                         onClick={start}
                         icon={Mic}
@@ -132,8 +172,9 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
                     >
                         INIT_SEQUENCE_START
                     </AnimatedButton>
-                </div>
-             )}
+                </motion.div>
+               )}
+             </AnimatePresence>
 
              <div 
                 ref={scrollRef}
@@ -141,20 +182,50 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
                 style={{ scrollBehavior: 'smooth' }}
              >
                 {transcription.map((chunk, i) => (
-                    <span 
+                    <motion.span 
                         key={i} 
-                        className="inline-block text-primary animate-scribble mr-1"
+                        className="inline-block text-primary mr-1"
+                        initial={{ 
+                            opacity: 0, 
+                            y: 8, 
+                            scale: 0.9, 
+                            skewX: -15,
+                            filter: 'blur(4px)'
+                        }}
+                        animate={{ 
+                            opacity: 1, 
+                            y: 0, 
+                            scale: 1, 
+                            skewX: 0,
+                            filter: 'blur(0px)'
+                        }}
+                        transition={{ 
+                            duration: 0.5,
+                            ease: [0.2, 0.65, 0.3, 0.9],
+                            delay: i * 0.03
+                        }}
                         style={{ 
                             textShadow: 'var(--text-shadow-glow)',
-                            animationDelay: `${i * 0.03}s` 
+                            transformOrigin: 'bottom left'
                         }}
                     >
                         {chunk}
-                    </span>
+                    </motion.span>
                 ))}
-                {isLive && (
-                    <span className="inline-block w-2 h-8 bg-primary/80 animate-pulse ml-1 align-bottom mb-2 rounded-full rotate-12"></span>
-                )}
+                <AnimatePresence>
+                    {isLive && (
+                        <motion.span 
+                            className="inline-block w-2 h-8 bg-primary/80 ml-1 align-bottom mb-2 rounded-full rotate-12"
+                            initial={{ opacity: 0, scaleY: 0 }}
+                            animate={{ opacity: [0.4, 1, 0.4], scaleY: 1 }}
+                            exit={{ opacity: 0, scaleY: 0 }}
+                            transition={{ 
+                                opacity: { duration: 0.8, repeat: Infinity },
+                                scaleY: { duration: 0.2 }
+                            }}
+                        />
+                    )}
+                </AnimatePresence>
              </div>
              
              <style>{`
@@ -163,27 +234,6 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
                 }
                 .dark {
                     --text-shadow-glow: 0 0 15px rgba(255,255,255,0.3);
-                }
-                @keyframes scribbleReveal {
-                    0% { 
-                        opacity: 0; 
-                        transform: translateY(8px) scale(0.9) skewX(-15deg); 
-                        filter: blur(4px);
-                    }
-                    50% {
-                        opacity: 0.7;
-                        filter: blur(1px);
-                    }
-                    100% { 
-                        opacity: 1; 
-                        transform: translateY(0) scale(1) skewX(0); 
-                        filter: blur(0);
-                    }
-                }
-                .animate-scribble {
-                    animation: scribbleReveal 0.5s cubic-bezier(0.2, 0.65, 0.3, 0.9) forwards;
-                    transform-origin: bottom left;
-                    will-change: transform, opacity, filter;
                 }
                 .custom-scrollbar::-webkit-scrollbar {
                     width: 4px;
@@ -197,11 +247,19 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
                 }
              `}</style>
 
-             {error && (
-                <div className="text-red-400 text-xs font-mono mt-4 border-t border-red-500/20 pt-2">
-                    &gt;&gt; ERROR: {error}
-                </div>
-             )}
+             <AnimatePresence>
+                {error && (
+                    <motion.div 
+                        className="text-red-400 text-xs font-mono mt-4 border-t border-red-500/20 pt-2"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.3 }}
+                    >
+                        &gt;&gt; ERROR: {error}
+                    </motion.div>
+                )}
+             </AnimatePresence>
         </div>
 
         <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -215,28 +273,49 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
             </div>
 
             <div className="flex items-center gap-2 flex-shrink-0">
-                {transcription.length > 0 && (
-                    <button
-                        onClick={reset}
-                        className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 rounded text-xs font-mono text-zinc-600 dark:text-white/60 hover:text-zinc-900 dark:hover:text-white transition-colors group whitespace-nowrap"
-                        title="Reset / Try Again"
-                    >
-                        <RotateCcw size={14} className="group-hover:-rotate-180 transition-transform duration-500 flex-shrink-0" /> 
-                        <span className="hidden sm:inline">TRY AGAIN</span>
-                        <span className="sm:hidden">RESET</span>
-                    </button>
-                )}
+                <AnimatePresence mode="popLayout">
+                    {transcription.length > 0 && (
+                        <motion.button
+                            key="reset"
+                            onClick={reset}
+                            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 rounded text-xs font-mono text-zinc-600 dark:text-white/60 hover:text-zinc-900 dark:hover:text-white transition-colors whitespace-nowrap"
+                            title="Reset / Try Again"
+                            initial={{ opacity: 0, scale: 0.8, x: 20 }}
+                            animate={{ opacity: 1, scale: 1, x: 0 }}
+                            exit={{ opacity: 0, scale: 0.8, x: 20 }}
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.95 }}
+                            transition={{ duration: 0.2 }}
+                        >
+                            <motion.span
+                                whileHover={{ rotate: -180 }}
+                                transition={{ duration: 0.5 }}
+                            >
+                                <RotateCcw size={14} className="flex-shrink-0" />
+                            </motion.span>
+                            <span className="hidden sm:inline">TRY AGAIN</span>
+                            <span className="sm:hidden">RESET</span>
+                        </motion.button>
+                    )}
 
-                {isLive && (
-                    <button 
-                        onClick={stop}
-                        className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded text-xs font-mono text-red-400 hover:text-red-300 transition-colors whitespace-nowrap"
-                    >
-                        <MicOff size={12} className="flex-shrink-0" /> 
-                        <span className="hidden sm:inline">TERMINATE</span>
-                        <span className="sm:hidden">STOP</span>
-                    </button>
-                )}
+                    {isLive && (
+                        <motion.button 
+                            key="stop"
+                            onClick={stop}
+                            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded text-xs font-mono text-red-400 hover:text-red-300 transition-colors whitespace-nowrap"
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.8 }}
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.95 }}
+                            transition={{ duration: 0.2 }}
+                        >
+                            <MicOff size={12} className="flex-shrink-0" /> 
+                            <span className="hidden sm:inline">TERMINATE</span>
+                            <span className="sm:hidden">STOP</span>
+                        </motion.button>
+                    )}
+                </AnimatePresence>
             </div>
         </div>
 

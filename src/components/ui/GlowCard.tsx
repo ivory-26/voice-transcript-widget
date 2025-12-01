@@ -1,41 +1,53 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { motion, useMotionValue, useSpring, type MotionProps } from 'motion/react';
 
-interface GlowCardProps extends React.HTMLAttributes<HTMLDivElement> {
+type GlowCardProps = {
   children: React.ReactNode;
   glowColor?: string;
+  glowSize?: number;
   className?: string;
-}
+} & Omit<MotionProps, 'children'>;
 
 export const GlowCard: React.FC<GlowCardProps> = ({ 
   children, 
   className = '', 
-  glowColor = 'rgba(255, 0, 128, 0.15)', // Default pink if not specified
+  glowColor = 'rgba(255, 0, 128, 0.15)',
+  glowSize = 600,
   ...props 
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
+  const [isHovered, setIsHovered] = useState(false);
+  
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  
+  const springX = useSpring(mouseX, { stiffness: 500, damping: 50 });
+  const springY = useSpring(mouseY, { stiffness: 500, damping: 50 });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    
-    cardRef.current.style.setProperty('--mouse-x', `${x}px`);
-    cardRef.current.style.setProperty('--mouse-y', `${y}px`);
+    mouseX.set(e.clientX - rect.left);
+    mouseY.set(e.clientY - rect.top);
   };
 
   return (
-    <div 
+    <motion.div 
       ref={cardRef}
       onMouseMove={handleMouseMove}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       className={`group relative overflow-hidden w-full ${className}`}
       {...props}
     >
       {/* Mouse Follower Aura */}
-      <div 
-        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-500 opacity-0 group-hover:opacity-100"
+      <motion.div 
+        className="pointer-events-none absolute inset-0 z-0"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: isHovered ? 1 : 0 }}
+        transition={{ duration: 0.3 }}
         style={{
-          background: `radial-gradient(600px circle at var(--mouse-x) var(--mouse-y), ${glowColor}, transparent 40%)`
+          background: `radial-gradient(${glowSize}px circle at ${springX.get()}px ${springY.get()}px, ${glowColor}, transparent 40%)`,
         }}
       />
       
@@ -43,6 +55,6 @@ export const GlowCard: React.FC<GlowCardProps> = ({
       <div className="relative z-10 h-full">
         {children}
       </div>
-    </div>
+    </motion.div>
   );
 };
