@@ -1,19 +1,19 @@
 # Voice Transcript Widget
 
-A standalone AI-powered voice transcription widget using Google's Gemini Live API. This widget provides real-time speech-to-text transcription with a beautiful, responsive UI.
+An AI-powered voice transcription widget that focuses on accurate, low-latency transcription using Google's Gemini Live API and an AI-assisted "Smart Word Coalescer". The widget provides a polished UI with animated, handwriting-style text rendering and a fast, more reliable transcription experience.
 
 ## Features
 
-- 🎤 **Real-time Transcription**: Live speech-to-text as you speak
-- 🤖 **Gemini Live API**: Powered by Google's advanced AI model
-- 📊 **Audio Visualizer**: Real-time waveform visualization
-- 🌙 **Dark/Light Mode**: Beautiful UI with theme toggle
-- 📱 **Responsive Design**: Works on desktop and mobile
-- ✨ **Animated Text**: Handwriting-style text reveal animation
+- 🤖 **Smart Word Coalescer**: An AI-assisted component that coalesces noisy transcription chunks into correct, well-spaced English words. It provides an immediate preview while refining results in the background for improved accuracy and readability.
+- 📊 **Audio Visualizer**: Live waveform/level visualization of the input audio stream.
+- 🌙 **Dark/Light Mode**: Theme-aware UI with Tailwind CSS support.
+- 📱 **Responsive Design**: Works across desktop and mobile devices.
+- ✨ **Animated Text Rendering**: Handwriting-style stroke/draw animation powered by GSAP (
+  a fast, lightweight animation engine) for a polished text reveal effect.
 
 ## Prerequisites
 
-- Node.js 18+ 
+- Node.js 18+
 - A Google Gemini API Key (get one from [AI Studio](https://aistudio.google.com/app/apikey))
 
 ## Setup
@@ -40,11 +40,11 @@ A standalone AI-powered voice transcription widget using Google's Gemini Live AP
 
 ## Usage
 
-1. Click the **"INIT_SEQUENCE_START"** button to begin recording
-2. Allow microphone access when prompted
-3. Speak into your microphone - text will appear in real-time
-4. Click **"TERMINATE"** to stop recording
-5. Click **"TRY AGAIN"** to reset and start over
+1. Click the **"INIT_SEQUENCE_START"** button to begin recording.
+2. Allow microphone access when prompted.
+3. Speak into your microphone — the widget shows an immediate preview of words as you speak, and the Smart Word Coalescer refines the text in the background for better spacing and accuracy.
+4. Click **"TERMINATE"** to stop recording and ensure the microphone is closed and no audio is sent to the API.
+5. Click **"TRY AGAIN"** to reset the session and clear all buffers.
 
 ## Project Structure
 
@@ -71,12 +71,13 @@ voice-transcript-widget/
 
 ## Tech Stack
 
-- **React 19** - UI Framework
-- **TypeScript** - Type Safety
-- **Vite** - Build Tool
-- **Tailwind CSS** - Styling
-- **Lucide React** - Icons
-- **@google/genai** - Gemini AI SDK
+- **React 18+** - UI library
+- **TypeScript** - Type safety and developer ergonomics
+- **Vite** - Fast dev server and bundling
+- **Tailwind CSS** - Utility-first styling
+- **GSAP** - Smooth, high-performance animations for SVG stroke drawing
+- **Lucide React** - Icon set
+- **@google/genai** - Gemini Live / Models SDK for live transcription and server-side coalescing
 
 ## Customization
 
@@ -114,26 +115,38 @@ function App() {
 }
 ```
 
-## API Reference
+## Hooks & Important Modules
 
-### useGeminiLive Hook
+### `useGeminiLive` Hook
+
+Provides microphone capture, audio pipeline, and a live connection to Gemini's Live API. Key fields:
 
 ```tsx
 const {
   isLive,        // boolean - recording state
-  transcription, // string[] - transcribed text chunks
+  transcription, // string[] - raw transcribed chunks (fed to coalescer)
   error,         // string | null - error message
   start,         // () => void - start recording
-  stop,          // () => void - stop recording
-  reset,         // () => void - reset state
-  analyserRef,   // ref to AnalyserNode for visualization
+  stop,          // () => void - stop recording (ensures mic closed)
+  reset,         // () => void - reset session
+  analyserRef,   // ref to AnalyserNode for visualizer
 } = useGeminiLive();
 ```
 
-## License
+### `useWordCoalescer` Hook
 
-MIT License - feel free to use in your own projects!
+This project adds an AI-assisted coalescer separate from the raw transcription stream. It:
 
+- Accepts raw chunks from `useGeminiLive`.
+- Shows immediate preview words for low-latency feedback.
+- Batched/ background refinement via Gemini model to correct spacing and join split words.
+- Exposes `addChunk`, `flush`, and `reset` for integration with the widget.
+
+```tsx
+const { words, isProcessing, addChunk, flush, reset } = useWordCoalescer();
+```
 ## Credits
 
-Extracted from the [dev-e-portfolio](https://github.com/yashhh-23/dev-e-portfolio) project.
+Built using ideas from various open-source examples and the Gemini Live API. Thanks to the contributors of the original components used here.
+
+- HelloStartup inspiration: https://github.com/mageshsridhar/HelloStartup

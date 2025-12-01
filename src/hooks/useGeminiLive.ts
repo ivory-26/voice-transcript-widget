@@ -32,53 +32,65 @@ export const useGeminiLive = () => {
   };
 
   const stop = useCallback(() => {
-    setIsLive(false);
+    console.log('Stopping Gemini Live session...');
+    
+    // Immediately mark as disconnected to stop all audio processing
     isConnectedRef.current = false;
+    setIsLive(false);
 
-    // Close session first
-    if (sessionRef.current) {
-      sessionRef.current.then((session: any) => {
-        if (session && typeof session.close === 'function') {
-          session.close().catch(() => {
-            // Ignore errors on close
-          });
-        }
-      }).catch(() => {
-        // Ignore errors
-      });
-      sessionRef.current = null;
-    }
-
-    // Stop tracks
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-
-    // Disconnect audio nodes
-    if (sourceRef.current) {
-      sourceRef.current.disconnect();
-      sourceRef.current = null;
-    }
-
+    // Stop audio processing FIRST (before closing session)
     if (processorRef.current) {
-      processorRef.current.disconnect();
-      processorRef.current.onaudioprocess = null;
+      processorRef.current.onaudioprocess = null; // Remove handler immediately
+      try {
+        processorRef.current.disconnect();
+      } catch (e) { /* ignore */ }
       processorRef.current = null;
     }
 
+    if (sourceRef.current) {
+      try {
+        sourceRef.current.disconnect();
+      } catch (e) { /* ignore */ }
+      sourceRef.current = null;
+    }
+
     if (analyserRef.current) {
-      analyserRef.current.disconnect();
+      try {
+        analyserRef.current.disconnect();
+      } catch (e) { /* ignore */ }
       analyserRef.current = null;
     }
 
-    // Close context
-    if (audioContextRef.current) {
-      if (audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close().catch(console.error);
-      }
-      audioContextRef.current = null;
+    // Stop all microphone tracks immediately
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => {
+        track.stop();
+        console.log('Microphone track stopped:', track.label);
+      });
+      streamRef.current = null;
     }
+
+    // Close audio context
+    if (audioContextRef.current) {
+      const ctx = audioContextRef.current;
+      audioContextRef.current = null;
+      if (ctx.state !== 'closed') {
+        ctx.close().catch(() => { /* ignore */ });
+      }
+    }
+
+    // Close session last
+    if (sessionRef.current) {
+      const sessionPromise = sessionRef.current;
+      sessionRef.current = null;
+      sessionPromise.then((session: any) => {
+        if (session && typeof session.close === 'function') {
+          session.close().catch(() => { /* ignore */ });
+        }
+      }).catch(() => { /* ignore */ });
+    }
+    
+    console.log('Gemini Live session stopped');
   }, []);
 
   const start = useCallback(async () => {
@@ -121,7 +133,7 @@ export const useGeminiLive = () => {
           responseModalities: [Modality.AUDIO],
           inputAudioTranscription: {},
           systemInstruction:
-            "You are a silent listener. Transcribe the user's speech into English text only. Do not respond via audio.",
+            "You are a speech-to-text transcriber. Your ONLY task is to transcribe the user's speech into clean English text. Rules: 1) Output ONLY complete words separated by spaces. 2) Never output partial words. 3) Do not add any commentary or responses. 4) Just transcribe exactly what you hear as complete words.",
         },
         callbacks: {
           onopen: () => {
@@ -201,6 +213,7 @@ export const useGeminiLive = () => {
               if (text) {
                 const sanitized = sanitizeToEnglish(text);
                 if (sanitized) {
+                  // Just pass the raw chunk - let the coalescer handle word splitting
                   setTranscription((prev) => [...prev, sanitized]);
                 }
               }

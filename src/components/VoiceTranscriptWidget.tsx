@@ -1,9 +1,11 @@
-import React, { useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Mic, MicOff, Terminal, Radio, RotateCcw } from 'lucide-react';
+import gsap from 'gsap';
 import { GlowCard } from './ui/GlowCard';
 import { AnimatedButton } from './ui/AnimatedButton';
 import { useGeminiLive } from '../hooks/useGeminiLive';
+import { useWordCoalescer } from '../hooks/useWordCoalescer';
+import { GSAPStrokeWord } from './ui/StrokeText';
 
 interface VoiceTranscriptWidgetProps {
   className?: string;
@@ -16,29 +18,144 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
     error, 
     start, 
     stop, 
-    reset, 
+    reset: resetGemini, 
     analyserRef 
   } = useGeminiLive();
+  
+  // AI-powered word coalescer
+  const { 
+    words, 
+    isProcessing, 
+    addChunk, 
+    flush, 
+    reset: resetCoalescer 
+  } = useWordCoalescer();
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerIconRef = useRef<HTMLDivElement>(null);
+  const recBadgeRef = useRef<HTMLDivElement>(null);
+  const recDotRef = useRef<HTMLDivElement>(null);
+  const cursorRef = useRef<HTMLSpanElement>(null);
+  const prevWordCountRef = useRef<number>(0);
+  const lastChunkIndexRef = useRef<number>(0);
 
-  // Auto-scroll
+  // Feed new transcription chunks to the coalescer
+  useEffect(() => {
+    if (transcription.length > lastChunkIndexRef.current) {
+      // Get new chunks since last update
+      const newChunks = transcription.slice(lastChunkIndexRef.current);
+      newChunks.forEach(chunk => addChunk(chunk));
+      lastChunkIndexRef.current = transcription.length;
+    }
+  }, [transcription, addChunk]);
+
+  // Flush coalescer when recording stops
+  useEffect(() => {
+    if (!isLive && transcription.length > 0) {
+      flush();
+    }
+  }, [isLive, transcription.length, flush]);
+
+  // Header icon animation with GSAP
+  useEffect(() => {
+    if (!headerIconRef.current) return;
+    
+    if (isLive) {
+      gsap.to(headerIconRef.current, {
+        scale: 1.05,
+        duration: 1,
+        repeat: -1,
+        yoyo: true,
+        ease: 'power1.inOut',
+      });
+    } else {
+      gsap.killTweensOf(headerIconRef.current);
+      gsap.to(headerIconRef.current, {
+        scale: 1,
+        duration: 0.3,
+      });
+    }
+  }, [isLive]);
+
+  // REC badge animation with GSAP
+  useEffect(() => {
+    if (!recBadgeRef.current || !recDotRef.current) return;
+    
+    if (isLive) {
+      gsap.fromTo(recBadgeRef.current, 
+        { opacity: 0, scale: 0.8, x: 20 },
+        { opacity: 1, scale: 1, x: 0, duration: 0.3, ease: 'power2.out' }
+      );
+      
+      gsap.to(recDotRef.current, {
+        opacity: 0.4,
+        duration: 0.5,
+        repeat: -1,
+        yoyo: true,
+        ease: 'power1.inOut',
+      });
+    } else {
+      gsap.to(recBadgeRef.current, {
+        opacity: 0,
+        scale: 0.8,
+        x: 20,
+        duration: 0.3,
+      });
+    }
+  }, [isLive]);
+
+  // Cursor blink animation with GSAP
+  useEffect(() => {
+    if (!cursorRef.current) return;
+    
+    if (isLive) {
+      gsap.fromTo(cursorRef.current,
+        { opacity: 0, scaleY: 0 },
+        { opacity: 1, scaleY: 1, duration: 0.2 }
+      );
+      
+      gsap.to(cursorRef.current, {
+        opacity: 0.4,
+        duration: 0.4,
+        repeat: -1,
+        yoyo: true,
+        ease: 'power1.inOut',
+        delay: 0.2,
+      });
+    } else {
+      gsap.to(cursorRef.current, {
+        opacity: 0,
+        scaleY: 0,
+        duration: 0.2,
+      });
+    }
+  }, [isLive]);
+
+  // Auto-scroll and track word count for "isNew" detection
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      gsap.to(scrollRef.current, {
+        scrollTop: scrollRef.current.scrollHeight,
+        duration: 0.3,
+        ease: 'power2.out',
+      });
     }
-  }, [transcription]);
+    // Update prev word count after a small delay to allow animation
+    const timeout = setTimeout(() => {
+      prevWordCountRef.current = words.length;
+    }, 100);
+    return () => clearTimeout(timeout);
+  }, [words]);
 
   // Visualizer Logic
   useEffect(() => {
     if (!isLive || !analyserRef.current || !canvasRef.current) {
-        if (animationRef.current) cancelAnimationFrame(animationRef.current);
-        // Clear canvas when stopped
-        const ctx = canvasRef.current?.getContext('2d');
-        ctx?.clearRect(0, 0, canvasRef.current?.width || 0, canvasRef.current?.height || 0);
-        return;
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      const ctx = canvasRef.current?.getContext('2d');
+      ctx?.clearRect(0, 0, canvasRef.current?.width || 0, canvasRef.current?.height || 0);
+      return;
     }
 
     const canvas = canvasRef.current;
@@ -64,11 +181,11 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
 
         const gradient = ctx.createLinearGradient(0, canvas.height, 0, 0);
         if (isDark) {
-             gradient.addColorStop(0, 'rgba(34, 211, 238, 0.2)');
-             gradient.addColorStop(1, '#ffffff');
+          gradient.addColorStop(0, 'rgba(34, 211, 238, 0.2)');
+          gradient.addColorStop(1, '#ffffff');
         } else {
-             gradient.addColorStop(0, 'rgba(8, 145, 178, 0.2)');
-             gradient.addColorStop(1, '#09090b');
+          gradient.addColorStop(0, 'rgba(8, 145, 178, 0.2)');
+          gradient.addColorStop(1, '#09090b');
         }
 
         ctx.fillStyle = gradient;
@@ -83,9 +200,38 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
     draw();
 
     return () => {
-        if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
   }, [isLive, analyserRef]);
+
+  // Button click handlers with GSAP animations
+  const handleStart = () => {
+    start();
+  };
+
+  const handleReset = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const btn = e.currentTarget;
+    gsap.to(btn, {
+      scale: 0.95,
+      duration: 0.1,
+      yoyo: true,
+      repeat: 1,
+    });
+    resetCoalescer();
+    resetGemini();
+    lastChunkIndexRef.current = 0;
+  };
+
+  const handleStop = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const btn = e.currentTarget;
+    gsap.to(btn, {
+      scale: 0.95,
+      duration: 0.1,
+      yoyo: true,
+      repeat: 1,
+    });
+    stop();
+  };
 
   return (
     <GlowCard 
@@ -96,227 +242,162 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
         
         {/* Header */}
         <div className="flex justify-between items-start mb-4 sm:mb-6 border-b border-border pb-3 sm:pb-4">
-            <div className="flex items-center gap-3">
-                <motion.div 
-                    className={`p-2 rounded-md border transition-colors ${
-                        isLive 
-                            ? 'bg-green-500/10 border-green-500/20 text-green-500' 
-                            : 'bg-zinc-100 dark:bg-white/5 border-zinc-200 dark:border-white/10 text-zinc-400 dark:text-white/50'
-                    }`}
-                    animate={{ 
-                        scale: isLive ? [1, 1.05, 1] : 1,
-                    }}
-                    transition={{ 
-                        duration: 2, 
-                        repeat: isLive ? Infinity : 0,
-                        ease: "easeInOut"
-                    }}
-                >
-                    <Terminal size={20} />
-                </motion.div>
-                <div>
-                    <h3 className="text-lg font-bold text-primary leading-tight font-mono">KERNEL_TRANSCRIPT</h3>
-                    <p className="text-xs text-muted font-mono">v2.5.1 // LIVE_INPUT_STREAM</p>
-                </div>
+          <div className="flex items-center gap-3">
+            <div 
+              ref={headerIconRef}
+              className={`p-2 rounded-md border transition-colors ${
+                isLive 
+                  ? 'bg-green-500/10 border-green-500/20 text-green-500' 
+                  : 'bg-zinc-100 dark:bg-white/5 border-zinc-200 dark:border-white/10 text-zinc-400 dark:text-white/50'
+              }`}
+            >
+              <Terminal size={20} />
             </div>
-            <AnimatePresence>
-                {isLive && (
-                    <motion.div 
-                        className="flex items-center gap-2 px-2 py-1 bg-red-500/10 border border-red-500/20 rounded text-[10px] font-mono text-red-500 uppercase tracking-wider"
-                        initial={{ opacity: 0, scale: 0.8, x: 20 }}
-                        animate={{ opacity: 1, scale: 1, x: 0 }}
-                        exit={{ opacity: 0, scale: 0.8, x: 20 }}
-                        transition={{ duration: 0.3 }}
-                    >
-                        <motion.div 
-                            className="w-1.5 h-1.5 rounded-full bg-red-500"
-                            animate={{ opacity: [1, 0.4, 1] }}
-                            transition={{ duration: 1, repeat: Infinity }}
-                        />
-                        REC
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            <div>
+              <h3 className="text-lg font-bold text-primary leading-tight font-mono">KERNEL_TRANSCRIPT</h3>
+              <p className="text-xs text-muted font-mono">v2.5.1 // LIVE_INPUT_STREAM</p>
+            </div>
+          </div>
+          
+          <div 
+            ref={recBadgeRef}
+            className="flex items-center gap-2 px-2 py-1 bg-red-500/10 border border-red-500/20 rounded text-[10px] font-mono text-red-500 uppercase tracking-wider"
+            style={{ opacity: 0 }}
+          >
+            <div 
+              ref={recDotRef}
+              className="w-1.5 h-1.5 rounded-full bg-red-500"
+            />
+            REC
+          </div>
+        </div>
+
+        {/* Smart Word Coalescer Info */}
+        <div className="mb-3">
+          <div className="p-3 rounded border border-border bg-zinc-50 dark:bg-white/5 text-sm text-muted">
+            <strong className="block text-xs font-mono text-primary mb-1">Smart Word Coalescer</strong>
+            <div className="text-[13px] leading-snug">
+              AI-assisted coalescing of noisy transcription chunks. Shows an immediate preview of words as you speak and refines spacing & joins in the background for higher accuracy. Click <span className="font-mono">TERMINATE</span> to stop the mic and <span className="font-mono">TRY AGAIN</span> to reset.
+            </div>
+          </div>
         </div>
 
         {/* Main Display Area */}
         <div className="flex-1 flex flex-col relative overflow-hidden min-h-[120px] sm:min-h-[140px]">
-             
-             <AnimatePresence>
-               {!isLive && transcription.length === 0 && (
-                <motion.div 
-                    className="absolute inset-0 flex flex-col items-center justify-center text-center z-10"
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -20 }}
-                    transition={{ duration: 0.4 }}
-                >
-                    <motion.div
-                        animate={{ 
-                            scale: [1, 1.1, 1],
-                            opacity: [0.2, 0.3, 0.2]
-                        }}
-                        transition={{ 
-                            duration: 3, 
-                            repeat: Infinity,
-                            ease: "easeInOut"
-                        }}
-                    >
-                        <Radio size={48} className="mx-auto mb-6 text-zinc-300 dark:text-white/20 transition-colors" />
-                    </motion.div>
-                    <AnimatedButton 
-                        onClick={start}
-                        icon={Mic}
-                        className="px-8 py-3 text-sm font-mono tracking-wider"
-                        variant="outline"
-                    >
-                        INIT_SEQUENCE_START
-                    </AnimatedButton>
-                </motion.div>
-               )}
-             </AnimatePresence>
+          
+          {/* Idle state */}
+          {!isLive && transcription.length === 0 && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center z-10">
+              <div className="mb-6">
+                <Radio size={48} className="mx-auto text-zinc-300 dark:text-white/20 transition-colors animate-pulse" />
+              </div>
+              
+              <AnimatedButton 
+                onClick={handleStart}
+                icon={Mic}
+                className="px-8 py-3 text-sm font-mono tracking-wider"
+                variant="outline"
+              >
+                INIT_SEQUENCE_START
+              </AnimatedButton>
+            </div>
+          )}
 
-             <div 
-                ref={scrollRef}
-                className="flex-1 overflow-y-auto font-['Caveat'] text-3xl md:text-5xl leading-relaxed tracking-normal space-y-1 pr-2 custom-scrollbar"
-                style={{ scrollBehavior: 'smooth' }}
-             >
-                {transcription.map((chunk, i) => (
-                    <motion.span 
-                        key={i} 
-                        className="inline-block text-primary mr-1"
-                        initial={{ 
-                            opacity: 0, 
-                            y: 8, 
-                            scale: 0.9, 
-                            skewX: -15,
-                            filter: 'blur(4px)'
-                        }}
-                        animate={{ 
-                            opacity: 1, 
-                            y: 0, 
-                            scale: 1, 
-                            skewX: 0,
-                            filter: 'blur(0px)'
-                        }}
-                        transition={{ 
-                            duration: 0.5,
-                            ease: [0.2, 0.65, 0.3, 0.9],
-                            delay: i * 0.03
-                        }}
-                        style={{ 
-                            textShadow: 'var(--text-shadow-glow)',
-                            transformOrigin: 'bottom left'
-                        }}
-                    >
-                        {chunk}
-                    </motion.span>
-                ))}
-                <AnimatePresence>
-                    {isLive && (
-                        <motion.span 
-                            className="inline-block w-2 h-8 bg-primary/80 ml-1 align-bottom mb-2 rounded-full rotate-12"
-                            initial={{ opacity: 0, scaleY: 0 }}
-                            animate={{ opacity: [0.4, 1, 0.4], scaleY: 1 }}
-                            exit={{ opacity: 0, scaleY: 0 }}
-                            transition={{ 
-                                opacity: { duration: 0.8, repeat: Infinity },
-                                scaleY: { duration: 0.2 }
-                            }}
-                        />
-                    )}
-                </AnimatePresence>
-             </div>
-             
-             <style>{`
-                :root {
-                    --text-shadow-glow: 0 0 10px rgba(0,0,0,0.1);
-                }
-                .dark {
-                    --text-shadow-glow: 0 0 15px rgba(255,255,255,0.3);
-                }
-                .custom-scrollbar::-webkit-scrollbar {
-                    width: 4px;
-                }
-                .custom-scrollbar::-webkit-scrollbar-track {
-                    background: var(--surface-color);
-                }
-                .custom-scrollbar::-webkit-scrollbar-thumb {
-                    background: var(--border-color);
-                    border-radius: 2px;
-                }
-             `}</style>
+          {/* Transcription display */}
+          <div 
+            ref={scrollRef}
+            className="flex-1 overflow-y-auto leading-relaxed tracking-normal pr-2 custom-scrollbar flex flex-wrap content-start"
+          >
+            {words.map((word, i) => {
+              // Track which words are "new" (appeared since last render)
+              const isNew = i >= prevWordCountRef.current;
+              return (
+                <GSAPStrokeWord 
+                  key={`word-${i}-${word}`} 
+                  word={word}
+                  index={i}
+                  isNew={isNew}
+                  fontSize={42}
+                />
+              );
+            })}
+            
+            {/* Cursor */}
+            {isLive && (
+              <span 
+                ref={cursorRef}
+                className="inline-block w-1 h-10 bg-primary/80 ml-1 rounded-full"
+                style={{ 
+                  opacity: 0,
+                  transform: 'rotate(12deg)',
+                  transformOrigin: 'bottom',
+                }}
+              />
+            )}
+          </div>
+          
+          <style>{`
+            :root {
+              --text-shadow-glow: 0 0 10px rgba(0,0,0,0.1);
+            }
+            .dark {
+              --text-shadow-glow: 0 0 15px rgba(255,255,255,0.3);
+            }
+            .custom-scrollbar::-webkit-scrollbar {
+              width: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-track {
+              background: var(--surface-color);
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb {
+              background: var(--border-color);
+              border-radius: 2px;
+            }
+          `}</style>
 
-             <AnimatePresence>
-                {error && (
-                    <motion.div 
-                        className="text-red-400 text-xs font-mono mt-4 border-t border-red-500/20 pt-2"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.3 }}
-                    >
-                        &gt;&gt; ERROR: {error}
-                    </motion.div>
-                )}
-             </AnimatePresence>
+          {/* Error display */}
+          {error && (
+            <div className="text-red-400 text-xs font-mono mt-4 border-t border-red-500/20 pt-2">
+              &gt;&gt; ERROR: {error}
+            </div>
+          )}
         </div>
 
+        {/* Footer */}
         <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="h-8 w-32 md:w-48 relative opacity-60 flex-shrink-0">
-                 <canvas 
-                    ref={canvasRef} 
-                    width="200" 
-                    height="40"
-                    className="w-full h-full object-contain"
-                />
-            </div>
+          <div className="h-8 w-32 md:w-48 relative opacity-60 flex-shrink-0">
+            <canvas 
+              ref={canvasRef} 
+              width="200" 
+              height="40"
+              className="w-full h-full object-contain"
+            />
+          </div>
 
-            <div className="flex items-center gap-2 flex-shrink-0">
-                <AnimatePresence mode="popLayout">
-                    {transcription.length > 0 && (
-                        <motion.button
-                            key="reset"
-                            onClick={reset}
-                            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 rounded text-xs font-mono text-zinc-600 dark:text-white/60 hover:text-zinc-900 dark:hover:text-white transition-colors whitespace-nowrap"
-                            title="Reset / Try Again"
-                            initial={{ opacity: 0, scale: 0.8, x: 20 }}
-                            animate={{ opacity: 1, scale: 1, x: 0 }}
-                            exit={{ opacity: 0, scale: 0.8, x: 20 }}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.95 }}
-                            transition={{ duration: 0.2 }}
-                        >
-                            <motion.span
-                                whileHover={{ rotate: -180 }}
-                                transition={{ duration: 0.5 }}
-                            >
-                                <RotateCcw size={14} className="flex-shrink-0" />
-                            </motion.span>
-                            <span className="hidden sm:inline">TRY AGAIN</span>
-                            <span className="sm:hidden">RESET</span>
-                        </motion.button>
-                    )}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {transcription.length > 0 && (
+              <button
+                onClick={handleReset}
+                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 rounded text-xs font-mono text-zinc-600 dark:text-white/60 hover:text-zinc-900 dark:hover:text-white transition-colors whitespace-nowrap"
+                title="Reset / Try Again"
+              >
+                <RotateCcw size={14} className="flex-shrink-0" />
+                <span className="hidden sm:inline">TRY AGAIN</span>
+                <span className="sm:hidden">RESET</span>
+              </button>
+            )}
 
-                    {isLive && (
-                        <motion.button 
-                            key="stop"
-                            onClick={stop}
-                            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded text-xs font-mono text-red-400 hover:text-red-300 transition-colors whitespace-nowrap"
-                            initial={{ opacity: 0, scale: 0.8 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.8 }}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.95 }}
-                            transition={{ duration: 0.2 }}
-                        >
-                            <MicOff size={12} className="flex-shrink-0" /> 
-                            <span className="hidden sm:inline">TERMINATE</span>
-                            <span className="sm:hidden">STOP</span>
-                        </motion.button>
-                    )}
-                </AnimatePresence>
-            </div>
+            {isLive && (
+              <button 
+                onClick={handleStop}
+                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded text-xs font-mono text-red-400 hover:text-red-300 transition-colors whitespace-nowrap"
+              >
+                <MicOff size={12} className="flex-shrink-0" /> 
+                <span className="hidden sm:inline">TERMINATE</span>
+                <span className="sm:hidden">STOP</span>
+              </button>
+            )}
+          </div>
         </div>
 
       </div>
