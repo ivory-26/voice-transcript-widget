@@ -54,10 +54,10 @@ const App: React.FC = () => {
           <div className="p-4 bg-surface rounded-lg border border-border">
             <h3 className="font-bold text-primary mb-2">
               <Mic className="inline-block mr-2 align-text-bottom" size={18} />
-              Real-time
+              Smart Word Coalescer
             </h3>
             <p className="text-sm text-secondary">
-              Transcription happens in real-time as you speak, with minimal latency.
+              AI-assisted coalescing of noisy transcription chunks. Preview words instantly while spacing and joins refine in the background. Use <span className="font-mono">TERMINATE</span> to stop and <span className="font-mono">TRY AGAIN</span> to reset.
             </p>
           </div>
           <div className="p-4 bg-surface rounded-lg border border-border">

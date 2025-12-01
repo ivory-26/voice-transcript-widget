@@ -272,15 +272,7 @@ export const VoiceTranscriptWidget: React.FC<VoiceTranscriptWidgetProps> = ({ cl
           </div>
         </div>
 
-        {/* Smart Word Coalescer Info */}
-        <div className="mb-3">
-          <div className="p-3 rounded border border-border bg-zinc-50 dark:bg-white/5 text-sm text-muted">
-            <strong className="block text-xs font-mono text-primary mb-1">Smart Word Coalescer</strong>
-            <div className="text-[13px] leading-snug">
-              AI-assisted coalescing of noisy transcription chunks. Shows an immediate preview of words as you speak and refines spacing & joins in the background for higher accuracy. Click <span className="font-mono">TERMINATE</span> to stop the mic and <span className="font-mono">TRY AGAIN</span> to reset.
-            </div>
-          </div>
-        </div>
+        
 
         {/* Main Display Area */}
         <div className="flex-1 flex flex-col relative overflow-hidden min-h-[120px] sm:min-h-[140px]">

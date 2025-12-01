@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { motion, useMotionValue, useSpring, type MotionProps } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, useMotionValue, useSpring, useMotionTemplate, type MotionProps } from 'motion/react';
 
 type GlowCardProps = {
   children: React.ReactNode;
@@ -31,6 +31,18 @@ export const GlowCard: React.FC<GlowCardProps> = ({
     mouseY.set(e.clientY - rect.top);
   };
 
+  useEffect(() => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    mouseX.set(rect.width / 2);
+    mouseY.set(rect.height / 2);
+  }, [mouseX, mouseY]);
+
+  const glowBackground = useMotionTemplate`
+    radial-gradient(${glowSize}px circle at ${springX}px ${springY}px,
+    ${glowColor}, transparent 65%)
+  `;
+
   return (
     <motion.div 
       ref={cardRef}
@@ -46,9 +58,7 @@ export const GlowCard: React.FC<GlowCardProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: isHovered ? 1 : 0 }}
         transition={{ duration: 0.3 }}
-        style={{
-          background: `radial-gradient(${glowSize}px circle at ${springX.get()}px ${springY.get()}px, ${glowColor}, transparent 40%)`,
-        }}
+        style={{ background: glowBackground }}
       />
       
       {/* Content */}
